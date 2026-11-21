@@ -251,7 +251,7 @@ function htmlItem(sem, it){
   const dots = T.ESTADOS.map((_, i) => '<i class="' + (i <= idx && idx > 0 ? 'on' : '') + '"></i>').join('');
   const extra = (it.tipo === 'post' && it.tiktok) ? '<span class="tag extra">+ TikTok</span>' : '';
   return '<div class="it st-' + e + '"><div class="it-time mono">' + esc(it.hora) + (it.horaFin ? '<small>' + esc(it.horaFin) + '</small>' : '') + '</div>' +
-    '<div class="it-body"><div class="it-tags"><span class="tag ' + esc(it.tipo) + '">' + esc(TIPO_ETQ[it.tipo] || it.tipo) + '</span>' + extra +
+    '<div class="it-body" data-act="detalle" data-id="' + esc(it.id) + '" data-sem="' + esc(sem) + '" role="button" tabindex="0" title="Ver el detalle completo"><div class="it-tags"><span class="tag ' + esc(it.tipo) + '">' + esc(TIPO_ETQ[it.tipo] || it.tipo) + '</span>' + extra +
     (it.producto ? '<span class="chip pchip">' + esc(it.producto) + '</span>' : '') + '</div><div class="it-text">' + esc(it.texto) + '</div></div>' +
     '<button type="button" class="pill ' + e + (auto ? ' auto' : '') + '"' + (auto ? ' title="Marcado solo según Instagram"' : '') + ' data-act="estado" data-sem="' + esc(sem) + '" data-id="' + esc(it.id) + '" aria-label="' + esc(EST_ETQ[e]) + (auto ? ' (marcado solo según Instagram)' : '') + ': toca para cambiar a ' + esc(EST_ETQ[T.siguienteEstado(e)]) + '">' +
     '<span class="dots" aria-hidden="true">' + dots + '</span>' + (e === 'publicado' ? ic('check') : '') + esc(EST_ETQ[e]) + (auto ? '<span class="auto-tag">' + ic('ig') + 'auto</span>' : '') + '</button></div>';
@@ -278,7 +278,7 @@ function htmlDia(sem, d){
   return '<div class="dia' + (d.hoy ? ' hoy' : '') + (ab ? ' abierto' : '') + '"><button type="button" class="dia-h" data-act="dia" data-f="' + esc(d.fecha) + '" aria-expanded="' + ab + '">' +
     '<span class="dia-nom">' + esc(d.dia) + '</span><span class="dia-fec">' + esc(fc(d.fecha)) + '</span>' + (d.hoy ? '<span class="dia-hoy">HOY</span>' : '') +
     '<span class="dia-cnt mono' + (c.n && c.l === c.n ? ' full' : '') + '">' + cnt + '</span><span class="dia-chev">' + ic('chev') + '</span></button>' +
-    '<div class="dia-body">' + (d.items.length ? d.items.map(it => htmlItem(sem, it)).join('') : '<div class="dia-vacio">Nada planeado este día.</div>') + '</div></div>';
+    '<div class="dia-body">' + (T.planCompletoDe(sem) ? '<button type="button" class="btn sm dia-md" data-act="dia-md" data-sem="' + esc(sem) + '" data-f="' + esc(d.fecha) + '">' + ic('cal') + 'Ver el plan completo del día</button>' : '') + (d.items.length ? d.items.map(it => htmlItem(sem, it)).join('') : '<div class="dia-vacio">Nada planeado este día.</div>') + '</div></div>';
 }
 /* ---------- Plan completo (Markdown del chat de creativos) ----------
    Lector chico y seguro: primero se escapa TODO el texto y recién después se
@@ -337,6 +337,36 @@ function htmlPlanCompleto(sem, pc){
       '<span class="dia-nom">' + mdInline(d.titulo) + '</span>' + (d.hoy ? '<span class="dia-hoy">HOY</span>' : '') + '<span class="dia-chev">' + ic('chev') + '</span></button>' +
       (ab ? '<div class="md">' + mdHtml(d.cuerpo) + '</div>' : '') + '</div>';
   }).join('');
+}
+
+/* ---------- Detalle de un ítem / de un día, sacado del plan completo ---------- */
+function hora12(h){ const p = String(h).split(':'); return ((+p[0]) % 12 || 12) + ':' + p[1]; }
+function bloqueDia(sem, fecha){
+  const pc = T.planCompletoDe(sem); if(!pc) return null;
+  return mdPorDias(pc.md, sem).dias.find(d => d.fecha === fecha) || null;
+}
+// it.id = "AAAA-MM-DD|tipo|HH:MM|n". Historias: viñeta "- **3:00..."; posts: "**Post — 6:00 p.m.:**" o "**Post 1 — 3:00 p.m.:**".
+function detalleMd(sem, id){
+  const [fecha, tipo, hora, n] = String(id).split('|');
+  const d = bloqueDia(sem, fecha); if(!d) return null;
+  const L = d.cuerpo.split('\n'), h = hora12(hora);
+  const esPost = tipo !== 'historia';
+  const rxIni = esPost ? new RegExp('^\\*\\*(Post|TikTok|Reel)[^\\n]*?\\b' + h + '(?![0-9])', 'i') : new RegExp('^\\s*[-*]\\s*\\*\\*' + h + '(?![0-9])');
+  const rxFin = esPost ? /^(\*\*(Post|TikTok|Reel|Historias)|## )/i : /^(\s*[-*]\s*\*\*\d{1,2}:\d{2}|\*\*|## |\s*$)/;
+  let visto = -1;
+  for(let i = 0; i < L.length; i++){
+    if(!rxIni.test(L[i])) continue;
+    if(++visto < (+n || 0)) continue;
+    const out = [L[i]];
+    for(let j = i + 1; j < L.length && !rxFin.test(L[j]); j++) out.push(L[j]);
+    return {titulo: d.titulo, md: out.join('\n').replace(/^\s+/, '')};
+  }
+  return null;
+}
+function abrirDetalle(titulo, md, nota){
+  abrirOv('<div class="modal detalle" role="dialog" aria-modal="true" aria-labelledby="mdt"><h2 id="mdt">' + mdInline(titulo) + '</h2>' +
+    (nota ? '<p class="sub">' + esc(nota) + '</p>' : '') + '<div class="md">' + mdHtml(md) + '</div>' +
+    '<div class="modal-acc"><button class="btn primary" data-act="cerrar">Cerrar</button></div></div>');
 }
 
 function htmlPlan(){
@@ -546,6 +576,14 @@ document.addEventListener('click', async ev => {
       break;
     }
     case 'plan-abrir': abrirPlan(); break;
+    case 'detalle': {
+      if(ev.target.closest('.pill')) break;
+      const id = b.dataset.id, sem = b.dataset.sem, x = detalleMd(sem, id);
+      if(x) abrirDetalle(x.titulo, x.md);
+      else { const d = bloqueDia(sem, id.split('|')[0]); if(d) abrirDetalle(d.titulo, d.cuerpo, 'No encontré este ítem exacto en el plan completo; te muestro el día entero.'); }
+      break;
+    }
+    case 'dia-md': { const d = bloqueDia(b.dataset.sem, b.dataset.f); if(d) abrirDetalle(d.titulo, d.cuerpo); break; }
     case 'vista-plan': S.vistaPlan = b.dataset.v; try{ localStorage.setItem('timeless_contenido_vistaplan', S.vistaPlan); }catch(e){} render(); break;
     case 'md-dia': { const f = b.dataset.f; const hoyF = T.iso(new Date()); const cur = S.mdAbiertos[f] != null ? S.mdAbiertos[f] : f === hoyF; S.mdAbiertos[f] = !cur; render(); break; }
     case 'md-hoy': {
