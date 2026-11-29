@@ -4052,7 +4052,7 @@ function getDisponibilidad(data, stocks, metasObj, hoyOpt){
     if(!p.conDatos) return;
     // Cada llegada anotada va a la compra más reciente pedida antes de esa fecha.
     (llPorKey[k] || [])
-      .map(x => ({dia: diaDeIso(x.fecha)})).filter(x => x.dia != null)
+      .map(x => ({dia: diaDeIso(x.ventaDesde || x.fecha)})).filter(x => x.dia != null)
       .sort((a, b) => a.dia - b.dia)
       .forEach(x => {
         const cands = bloques.filter(b => b.dia == null && b.f <= x.dia && x.dia - b.f <= 90 * DIA_MS);
@@ -4461,6 +4461,8 @@ try{
 // y la manda al almacén de metas con el id "llegadas". El Excel solo guarda la
 // fecha en que se PIDIÓ; sin la de llegada, los días de viaje cuentan como
 // días sin vender y el producto recién repuesto se ve más lento de lo que es.
+// `ventaDesde` (opcional): primer dia que de verdad se pudo vender, si no es el
+// de llegada. La velocidad usa ese; `fecha` queda para el tiempo de viaje.
 function vxmUltimasLlegadas(){
   const c = metas['llegadas'];
   const out = {};
@@ -4469,7 +4471,7 @@ function vxmUltimasLlegadas(){
     const lista = c.llegadas[nombre];
     if(!Array.isArray(lista) || lista.length === 0) return;
     const u = lista[lista.length - 1];
-    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(u.fecha || ''));
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(u.ventaDesde || u.fecha || ''));
     if(!m) return;
     out[normProducto(nombre)] = {dia: dayKey(new Date(+m[1], +m[2] - 1, +m[3])), unidades: Number(u.unidades) || 0};
   });
