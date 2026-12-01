@@ -1,5 +1,5 @@
 // Service worker de Timeless Contenido: RED PRIMERO, copia en caché solo como respaldo offline.
-const CACHE = 'timeless-contenido-v4';
+const CACHE = 'timeless-contenido-v5';
 const ASSETS = ['./', './index.html', './estilo.css', './core.js', './ui.js', './manifest.json',
   '../app.js', '../config.js', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'favicon.png'];
 
@@ -18,7 +18,7 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.endsWith('demo-datos.json')) return;
   e.respondWith(
-    fetch(req).then((res) => {
+    fetch(req, { cache: 'no-cache' }).then((res) => {
       if (res && res.ok && res.type === 'basic') {
         const copia = res.clone();
         caches.open(CACHE).then((c) => c.put(req, copia)).catch(() => {});

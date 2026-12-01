@@ -163,7 +163,7 @@ function nombreCorto(producto){ return normTxt(producto).replace(/^(cinturon|cin
 //   HIST 12:00 | Texto de la historia
 //   TIKTOK 19:00 | ...                                      (opcional)
 // Líneas vacías o que empiezan con # se ignoran.
-const TIPOS = {POST:'post', HIST:'historia', HISTORIA:'historia', TIKTOK:'tiktok', TT:'tiktok', REEL:'post'};
+const TIPOS = {POST:'post', HIST:'historia', HISTORIA:'historia', TIKTOK:'tiktok', TT:'tiktok', REEL:'post', ANUNCIO:'anuncio'};
 function parsePlan(texto){
   const out = {semana:null, dias:[], errores:[]};
   let dia = null;
@@ -346,7 +346,19 @@ function marcasDe(semana){ return METAS['contenido-marcas-' + semana] || {items:
 // el post del plan cuenta como publicado; si salieron N historias, las N
 // primeras historias del plan de ese día también. Así se marca solo.
 function estadoItem(semana, itemId){ return estadoItemInfo(semana, itemId).e; }
+// POST+TIKTOK: la parte de Instagram usa el id de siempre y la de TikTok el
+// mismo id + "|tt", con marca propia. Antes del 30-nov-2026 habia una sola marca:
+// esas semanas la siguen usando, para no cambiar lo ya marcado.
+function itemsDeRed(items, red){
+  if(red !== 'tt') return items.filter(it => it.tipo !== 'tiktok');
+  return items.filter(it => it.tiktok && it.tipo !== 'anuncio').map(it => it.tipo === 'tiktok' ? it : Object.assign({}, it, {id: it.id + '|tt', tipo: 'tiktok', conPost: true}));
+}
 function estadoItemInfo(semana, itemId){
+  if(/\|tt$/.test(itemId)){
+    const mt = marcasDe(semana).items[itemId];
+    if(mt && mt.e) return {e: mt.e, auto: false, t: mt.t || 0};
+    return semana < '2026-11-30' ? estadoItemInfo(semana, itemId.slice(0, -3)) : {e: 'pendiente', auto: false, t: 0};
+  }
   const it = marcasDe(semana).items[itemId];
   if(it && it.e) return {e: it.e, auto: false, t: it.t || 0};
   const a = autoEstados(semana)[itemId];
@@ -564,12 +576,12 @@ function avanceSemana(semana){
   const histIg = historiasInstagram().filter(enSemana);
   const histMarcadas = items.filter(it => it.tipo === 'historia' && publicado(it)).length;
   const postsMarcados = items.filter(it => it.tipo === 'post' && publicado(it)).length;
-  const tiktokPlan = items.filter(it => it.tiktok && publicado(it)).length;
+  const tiktokPlan = itemsDeRed(items, 'tt').filter(publicado).length;
 
   const aj = ajustes().metas || {};
   const metaPosts = aj.posts || items.filter(it => it.tipo === 'post').length || 7;
   const metaHist = aj.historias || items.filter(it => it.tipo === 'historia').length || 35;
-  const metaTt = aj.tiktok || items.filter(it => it.tiktok).length || 4;
+  const metaTt = aj.tiktok || itemsDeRed(items, 'tt').length || 4;
 
   const hoy = hoy0();
   const transcurrido = Math.min(1, Math.max(0, (Math.round((dayKey(hoy) - dayKey(lun)) / DIA_MS) + 1) / 7));
@@ -711,7 +723,7 @@ window.TLC = {
   avanceSemana, setMetasSemanales, ajustes, tiktokManual, setTiktokManual,
   // varios
   marcarUltimoPost, setCheckFecha, comentariosSinResponder, postsInstagram,
-  estadoItemInfo, notas, agregarNota, editarNota, marcarNota, borrarNota,
+  estadoItemInfo, itemsDeRed, notas, agregarNota, editarNota, marcarNota, borrarNota,
   _debug: () => ({METAS, DATOS, LIB}),
 };
 })();
