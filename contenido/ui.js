@@ -369,7 +369,19 @@ function detalleMd(sem, id){
   const p = String(id).split('|'), fecha = p[0], tipo = p[1], hora = p[2], n = +p[3] || 0;
   const red = (tipo === 'tiktok' || p[4] === 'tt') ? 'tt' : 'ig';
   const d = bloqueDia(sem, fecha); if(!d) return null;
-  if(tipo === 'anuncio'){ const a = d.cuerpo.split('\n').filter(l => /anuncio/i.test(l)); return a.length ? {titulo: d.titulo, md: a.join('\n\n')} : null; }
+  if(tipo === 'anuncio'){
+    // Si hay un bloque "**9:00 · Anuncio: …**" a su hora, va completo (con su guion),
+    // precedido por las líneas sueltas del día que hablan del anuncio.
+    const L = d.cuerpo.split('\n'), cab = /^\*\*[^*]+·[^*]*\*\*/;
+    const rxA = new RegExp('^\\*\\*' + hora12(hora) + '(?:\\s*[ap]\\.?\\s*m\\.?)?\\s*·\\s*anuncio', 'i');
+    const ini = L.findIndex(l => rxA.test(l));
+    let fin = ini;
+    if(ini >= 0){ fin = ini + 1; while(fin < L.length && !cab.test(L[fin]) && !/^#{2,3} /.test(L[fin])) fin++; }
+    const sueltas = L.filter((l, j) => (ini < 0 || j < ini || j >= fin) && /anuncio/i.test(l) && !cab.test(l));
+    const partes = sueltas.length ? [sueltas.join('\n\n')] : [];
+    if(ini >= 0) partes.push(L.slice(ini, fin).join('\n').trim());
+    return partes.length ? {titulo: d.titulo, md: partes.join('\n\n')} : null;
+  }
   const h = hora12(hora), sec = seccionRed(d.cuerpo, red);
   if(sec != null){
     // Formato nuevo: "**6:00 · Post: …**", buscado solo dentro de su seccion.
