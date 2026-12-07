@@ -389,7 +389,11 @@ function detalleMd(sem, id){
     const rx = new RegExp('^\\*\\*' + h + '(?:\\s*[ap]\\.?\\s*m\\.?)?\\s*·\\s*(.*)', 'i');
     const inis = [];
     L.forEach((l, i) => { const m = rx.exec(l); if(m && (red === 'tt' || /^historia/i.test(m[1]) === (tipo === 'historia'))) inis.push(i); });
-    if(!inis.length) return null;
+    if(!inis.length){
+      // Parte TikTok de un POST+TIKTOK sin bloque propio en "### TikTok": se usa el del post.
+      if(red === 'tt' && p[4] === 'tt'){ const r = detalleMd(sem, p.slice(0, 4).join('|')); return r ? {titulo: d.titulo + ' · TikTok', md: r.md} : null; }
+      return null;
+    }
     // Misma hora en 12 h (10 a.m. y 10 p.m.): se toma por el orden del plan.
     const plan = T.planDe(sem), dp = plan && plan.dias.find(x => x.fecha === fecha);
     const iguales = dp ? T.itemsDeRed(dp.items, red).filter(x => hora12(x.hora) === h && (red === 'tt' || (x.tipo === 'historia') === (tipo === 'historia')) && x.tipo !== 'anuncio') : [];
