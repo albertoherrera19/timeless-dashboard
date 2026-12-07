@@ -396,9 +396,15 @@ function detalleMd(sem, id){
     }
     // Misma hora en 12 h (10 a.m. y 10 p.m.): se toma por el orden del plan.
     const plan = T.planDe(sem), dp = plan && plan.dias.find(x => x.fecha === fecha);
-    const iguales = dp ? T.itemsDeRed(dp.items, red).filter(x => hora12(x.hora) === h && (red === 'tt' || (x.tipo === 'historia') === (tipo === 'historia')) && x.tipo !== 'anuncio') : [];
+    let iguales = dp ? T.itemsDeRed(dp.items, red).filter(x => hora12(x.hora) === h && (red === 'tt' || (x.tipo === 'historia') === (tipo === 'historia')) && x.tipo !== 'anuncio') : [];
+    // Si en TikTok hay menos bloques que ítems a esa hora, los TikTok propios toman los
+    // bloques primero y la parte TikTok de un POST+TIKTOK usa el bloque del post.
+    if(red === 'tt' && inis.length < iguales.length) iguales = iguales.filter(x => !/\|tt$/.test(x.id)).concat(iguales.filter(x => /\|tt$/.test(x.id)));
     const pos = iguales.findIndex(x => x.id === id), k = pos >= 0 ? pos : n;
-    if(inis[k] == null) return null;
+    if(inis[k] == null){
+      if(red === 'tt' && p[4] === 'tt'){ const r = detalleMd(sem, p.slice(0, 4).join('|')); return r ? {titulo: d.titulo + ' · TikTok', md: r.md} : null; }
+      return null;
+    }
     const i = inis[k], out = [L[i]];
     for(let j = i + 1; j < L.length && !cab.test(L[j]) && !/^#{2,3} /.test(L[j]); j++) out.push(L[j]);
     return {titulo: d.titulo + (red === 'tt' ? ' · TikTok' : ' · Instagram'), md: out.join('\n').trim()};
