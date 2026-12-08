@@ -401,6 +401,11 @@ input:focus,textarea:focus{outline:none;border-color:var(--accent);}
 .dia-md{margin:4px 0 8px;}
 .modal.detalle{max-height:85vh;overflow:auto;}
 .modal.detalle .md{padding:0;}
+.det-imgs{margin:4px 0 14px;display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));}
+.det-imgs h3{grid-column:1/-1;margin:0;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted,inherit);}
+.det-img{margin:0;display:flex;flex-direction:column;gap:6px;}
+.det-img img{width:100%;height:auto;border-radius:10px;display:block;background:color-mix(in srgb,var(--bone) 6%,transparent);}
+.det-img figcaption .btn{width:100%;justify-content:center;}
 
 /* ---------- Instagram / TikTok y bloques para copiar ---------- */
 .seg.red{display:flex;}

@@ -441,9 +441,30 @@ function fechaHora(iso){
   const p = n => String(n).padStart(2, '0');
   return p(d.getDate()) + '/' + p(d.getMonth() + 1) + ' ' + hhmm(d);
 }
-function abrirDetalle(titulo, md, nota){
+// Imágenes HD de creativos: img/<lunes>/imagenes.json = {"AAAA-MM-DD|HH:MM": ["archivo.jpg", ...]}
+const IMGS = {};
+function imagenesSemana(sem){
+  if(!IMGS[sem]) IMGS[sem] = fetch('img/' + encodeURIComponent(sem) + '/imagenes.json', {cache: 'no-cache'})
+    .then(r => r.ok ? r.json() : {}).catch(() => ({})).then(j => { if(!j || typeof j !== 'object') j = {}; setTimeout(() => { delete IMGS[sem]; }, 60000); return j; });
+  return IMGS[sem];
+}
+function pintaImagenes(sem, id){
+  const p = String(id || '').split('|'); if(p.length < 3) return;
+  const clave = p[0] + '|' + p[2];
+  imagenesSemana(sem).then(j => {
+    const l = Array.isArray(j[clave]) ? j[clave] : []; const box = $('detImgs');
+    if(!box || !l.length) return;
+    box.innerHTML = '<h3>' + (l.length === 1 ? 'Imagen' : plural(l.length, 'imagen', 'imágenes')) + ' HD</h3>' + l.map(f => {
+      const u = 'img/' + encodeURIComponent(sem) + '/' + encodeURIComponent(f);
+      return '<figure class="det-img"><a href="' + u + '" target="_blank" rel="noopener"><img src="' + u + '" alt="' + esc(f) + '" loading="lazy"></a>' +
+        '<figcaption><a class="btn ghost" href="' + u + '" download="' + esc(f) + '">Descargar</a></figcaption></figure>';
+    }).join('');
+    box.hidden = false;
+  });
+}
+function abrirDetalle(titulo, md, nota, sem, id){
   abrirOv('<div class="modal detalle" role="dialog" aria-modal="true" aria-labelledby="mdt"><h2 id="mdt">' + mdInline(titulo) + '</h2>' +
-    (nota ? '<p class="sub">' + esc(nota) + '</p>' : '') + '<div class="md">' + mdHtml(md) + '</div>' +
+    (nota ? '<p class="sub">' + esc(nota) + '</p>' : '') + '<div class="det-imgs" id="detImgs" hidden></div><div class="md">' + mdHtml(md) + '</div>' +
     '<div class="modal-acc"><button class="btn primary" data-act="cerrar">Cerrar</button></div></div>');
 }
 
@@ -661,6 +682,7 @@ document.addEventListener('click', async ev => {
       const id = b.dataset.id, sem = b.dataset.sem, x = detalleMd(sem, id);
       if(x) abrirDetalle(x.titulo, x.md);
       else { const d = bloqueDia(sem, id.split('|')[0]); if(d) abrirDetalle(d.titulo, cuerpoRed(d.cuerpo, S.red), 'No encontré este ítem exacto en el plan completo; te muestro el día entero.'); else abrirDetalle('Sin detalle', 'El plan completo no trae este día.'); }
+      pintaImagenes(sem, id);
       break;
     }
     case 'dia-md': { const d = bloqueDia(b.dataset.sem, b.dataset.f); if(d) abrirDetalle(d.titulo, cuerpoRed(d.cuerpo, S.red)); break; }
