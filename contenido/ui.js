@@ -385,8 +385,10 @@ function detalleMd(sem, id){
   const h = hora12(hora), sec = seccionRed(d.cuerpo, red);
   if(sec != null){
     // Formato nuevo: "**6:00 · Post: …**", buscado solo dentro de su seccion.
-    const L = sec.split('\n'), cab = /^\*\*[^*]+·[^*]*\*\*/;
-    const rx = new RegExp('^\\*\\*' + h + '(?:\\s*[ap]\\.?\\s*m\\.?)?\\s*·\\s*(.*)', 'i');
+    // En TikTok los bloques pueden venir como viñeta: "- **1:00 · Fotos:** …".
+    const vi = red === 'tt' ? '(?:[-*]\\s+)?' : '';
+    const L = sec.split('\n'), cab = new RegExp('^' + vi + '\\*\\*[^*]+·[^*]*\\*\\*');
+    const rx = new RegExp('^' + vi + '\\*\\*' + h + '(?:\\s*[ap]\\.?\\s*m\\.?)?\\s*·\\s*(.*)', 'i');
     const inis = [];
     L.forEach((l, i) => { const m = rx.exec(l); if(m && (red === 'tt' || /^historia/i.test(m[1]) === (tipo === 'historia'))) inis.push(i); });
     if(!inis.length){
