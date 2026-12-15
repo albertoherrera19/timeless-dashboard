@@ -382,6 +382,12 @@ function detalleMd(sem, id){
     if(ini >= 0) partes.push(L.slice(ini, fin).join('\n').trim());
     return partes.length ? {titulo: d.titulo, md: partes.join('\n\n')} : null;
   }
+  // Un ítem GRABAR (no se publica) usa la sección "### … GRABAR …" del día, no un bloque de historia.
+  const pl0 = T.planDe(sem), dp0 = pl0 && pl0.dias.find(x => x.fecha === fecha), it0 = dp0 && dp0.items.find(x => x.id === id);
+  if(it0 && /^GRABAR/i.test(it0.texto || '')){
+    const G = d.cuerpo.split('\n'), gi = G.findIndex(l => /^#{2,3} .*GRABAR/i.test(l));
+    if(gi >= 0){ let gj = gi + 1; while(gj < G.length && !/^#{2,3} /.test(G[gj])) gj++; return {titulo: d.titulo + ' · Grabar', md: G.slice(gi, gj).join('\n').trim()}; }
+  }
   const h = hora12(hora), sec = seccionRed(d.cuerpo, red);
   if(sec != null){
     // Formato nuevo: "**6:00 · Post: …**", buscado solo dentro de su seccion.
@@ -398,7 +404,7 @@ function detalleMd(sem, id){
     }
     // Misma hora en 12 h (10 a.m. y 10 p.m.): se toma por el orden del plan.
     const plan = T.planDe(sem), dp = plan && plan.dias.find(x => x.fecha === fecha);
-    let iguales = dp ? T.itemsDeRed(dp.items, red).filter(x => hora12(x.hora) === h && (red === 'tt' || (x.tipo === 'historia') === (tipo === 'historia')) && x.tipo !== 'anuncio') : [];
+    let iguales = dp ? T.itemsDeRed(dp.items, red).filter(x => hora12(x.hora) === h && (red === 'tt' || (x.tipo === 'historia') === (tipo === 'historia')) && x.tipo !== 'anuncio' && !/^GRABAR/i.test(x.texto || '')) : [];
     // Si en TikTok hay menos bloques que ítems a esa hora, los TikTok propios toman los
     // bloques primero y la parte TikTok de un POST+TIKTOK usa el bloque del post.
     if(red === 'tt' && inis.length < iguales.length) iguales = iguales.filter(x => !/\|tt$/.test(x.id)).concat(iguales.filter(x => /\|tt$/.test(x.id)));
