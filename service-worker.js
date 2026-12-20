@@ -1,7 +1,10 @@
 // Service worker del dashboard: cachea el "cascarón" de la app para abrir offline.
 // Los datos de Google Sheets NO se cachean aquí: app.js guarda el último
 // snapshot en localStorage y lo muestra cuando no hay conexión.
-const CACHE = 'timeless-dashboard-v128';
+// Las demás páginas de la cuenta comparten este almacén: solo se borran las
+// versiones viejas del dashboard, nunca las cachés de otra app.
+const CACHE_PREFIX = 'timeless-dashboard-';
+const CACHE = CACHE_PREFIX + 'v129';
 const ASSETS = [
   './',
   './index.html',
@@ -28,7 +31,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k.startsWith(CACHE_PREFIX) && k !== CACHE).map((k) => caches.delete(k)))
     )
   );
   self.clients.claim();
