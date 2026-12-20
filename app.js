@@ -3830,6 +3830,9 @@ const CATALOGO_PUBLICO_BEST_TOP = 10;
 // en vez de "restock en camino". El collar chrome hearts puede quedarse en
 // aduanas y lo quiere de sorpresa.
 const CATALOGO_PUBLICO_SIN_RESTOCK = ['collar chrome hearts'];
+// Ya llegó pero Alberto todavía no quiere venderlo en la web (prepara campaña):
+// sale como "restock en camino" aunque tenga stock. Quitar de la lista al lanzar.
+const CATALOGO_PUBLICO_FORZAR_CAMINO = ['collar chrome hearts'];
 
 // Ritmo de venta por producto, en unidades por 30 días, MIDIENDO SOLO LOS DÍAS
 // QUE EL PRODUCTO ESTUVO DISPONIBLE. No es lo mismo vender 17 en un mes entero
@@ -3879,6 +3882,9 @@ function construirCatalogoPublico(data){
   const sinRestock = {};
   CATALOGO_PUBLICO_SIN_RESTOCK.forEach(n => { sinRestock[normProducto(n)] = true; });
 
+  const forzarCamino = {};
+  CATALOGO_PUBLICO_FORZAR_CAMINO.forEach(n => { forzarCamino[normProducto(n)] = true; });
+
   const filas = [];
   const vistos = {};
   CATALOGO_CACHE.forEach(it => {
@@ -3886,12 +3892,13 @@ function construirCatalogoPublico(data){
     if(!key || vistos[key]) return;
     vistos[key] = true;
     let estado;
-    if(it.stock > 0) estado = it.stock <= CATALOGO_PUBLICO_QUEDAN_POCOS ? 'quedan pocos' : 'en stock';
+    if(forzarCamino[key]) estado = 'restock en camino';
+    else if(it.stock > 0) estado = it.stock <= CATALOGO_PUBLICO_QUEDAN_POCOS ? 'quedan pocos' : 'en stock';
     else if(rojos[key]) estado = 'oculto';
     else if(it.estado === 'nuevo') estado = 'oculto';
     else if(it.estado === 'camino') estado = sinRestock[key] ? 'agotado' : 'restock en camino';
     else estado = 'agotado';
-    filas.push({key, producto: it.producto, estado, best: '', stock: it.stock});
+    filas.push({key, producto: it.producto, estado, best: '', stock: forzarCamino[key] ? 0 : it.stock});
   });
   // Los descontinuados que ya no salen en ningún lote igual van, como ocultos.
   Object.keys(rojos).forEach(key => {
