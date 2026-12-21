@@ -21,6 +21,7 @@ const CACHE_KEY = 'timeless_dashboard_data';
 
 function applyTheme(name){
   const t = THEMES[name] || THEMES.negro;
+  document.documentElement.setAttribute('data-tema', THEMES[name] ? name : 'negro');
   const root = document.documentElement.style;
   root.setProperty('--bg', t.bg);
   root.setProperty('--card', t.card);
@@ -855,6 +856,15 @@ function vrecHasta(modo, hoy){
 }
 const VREC_LABELS = {semana:'esta semana', '7':'estos 7 días', '15':'estos 15 días'};
 
+// Los 3 días con más venta de toda la historia (oro, plata, bronce). En empate
+// gana el día más antiguo: el que llegó primero a esa cifra.
+function topDiasVenta(porDia){
+  return Object.values(porDia).filter(d => d.venta > 0)
+    .sort((a,b) => (b.venta - a.venta) || (a.date - b.date))
+    .slice(0, 3);
+}
+const MEDALLAS = ['🥇','🥈','🥉'];
+
 function renderVentasRecientes(data){
   const box = document.getElementById('ventasRecRows');
   const recordEl = document.getElementById('ventasRecRecord');
@@ -876,7 +886,7 @@ function renderVentasRecientes(data){
     return;
   }
 
-  // Total por día (todo el histórico), para saber tu récord de venta en un día.
+  // Total por día (todo el histórico), para saber tu top 3 de ventas en un día.
   const porDia = {};
   det.forEach(v => {
     const key = dayKey(v.date);
@@ -884,8 +894,8 @@ function renderVentasRecientes(data){
     porDia[key].venta += v.venta;
     porDia[key].ganancia += v.utilidad;
   });
-  let record = null;
-  Object.values(porDia).forEach(d => { if(!record || d.venta > record.venta) record = d; });
+  const top = topDiasVenta(porDia);
+  const topKeys = top.map(d => dayKey(d.date));
 
   const hoy = new Date(); hoy.setHours(0,0,0,0);
   const desde = vrecDesde(ventasRecModo, hoy);
@@ -902,13 +912,14 @@ function renderVentasRecientes(data){
     dias.push({date:new Date(d), venta: found ? found.venta : 0, ganancia: found ? found.ganancia : 0});
   }
 
-  if(recordEl) recordEl.textContent = '🏆 Récord: S/ ' + fmt0(record.venta) + ' (' + fmtDateShort(record.date) + ')';
+  if(recordEl) recordEl.textContent = top.map((d,i) =>
+    MEDALLAS[i] + '\u00a0S/\u00a0' + fmt0(d.venta) + '\u00a0(' + fmtDateShort(d.date) + ')').join(' · ');
 
-  const maxRef = Math.max(record.venta, ...dias.map(d => d.venta), 1);
+  const maxRef = Math.max(top.length ? top[0].venta : 0, ...dias.map(d => d.venta), 1);
   box.innerHTML = dias.map(d => {
     const h = d.venta > 0 ? Math.max(d.venta / maxRef * 100, 3) : 0;
-    const esRecord = record.venta > 0 && dayKey(d.date) === dayKey(record.date);
-    return '<div class="vrec-row' + (esRecord ? ' vrec-record' : '') + '">' +
+    const puesto = topKeys.indexOf(dayKey(d.date)) + 1; // 0 = fuera del top
+    return '<div class="vrec-row' + (puesto ? ' vrec-top vrec-top' + puesto : '') + '">' +
         '<span class="vrec-day">' + DSEM_LABELS[d.date.getDay()] + ' ' + String(d.date.getDate()).padStart(2,'0') + '</span>' +
         '<span class="vrec-bar-wrap"><div class="vrec-bar" style="width:' + h + '%"></div></span>' +
         '<span class="vrec-nums"><span class="mono">S/ ' + fmt0(d.venta) + '</span><span class="mono accent">+S/ ' + fmt0(d.ganancia) + '</span></span>' +
@@ -2798,7 +2809,21 @@ if(mesesMetric !== 'util' && mesesMetric !== 'ing') mesesMetric = 'util';
 // Acumulado del AÑO EN CURSO, solo de ventas de producto (sin restar gastos):
 // cuánto llevas vendido y cuánta ganancia neta te dejó esa venta. Va arriba de
 // "Mes a mes" porque es el contexto anual de esas mismas barras.
-function renderYtd(ventas){
+// Gasto de negocio promedio por mes, desde el primer mes con algún gasto anotado
+// (de cualquier tipo) hasta el mes actual. La Inversión ya viene fuera de `gastos`
+// (ver getGastos). Devuelve null si todavía no hay gastos.
+function gastoNegocioPromedio(gastos, hoy){
+  const idx = d => d.getFullYear() * 12 + d.getMonth();
+  const hasta = idx(hoy);
+  const pasados = (gastos || []).filter(g => idx(g.date) <= hasta);
+  if(pasados.length === 0) return null;
+  const desde = Math.min(...pasados.map(g => idx(g.date)));
+  const meses = hasta - desde + 1;
+  const total = pasados.filter(g => esNegocio(g.categoria, g.nota)).reduce((s,g) => s + g.monto, 0);
+  return {promedio: total / meses, meses: meses, desdeMes: desde % 12};
+}
+
+function renderYtd(ventas, gastos){
   const box = document.getElementById('ytdStrip');
   if(!box) return;
   const anio = new Date().getFullYear();
@@ -2811,6 +2836,8 @@ function renderYtd(ventas){
   // Meses con venta, para el promedio (no divide entre 12 si recién vas por setiembre).
   const meses = new Set(delAnio.filter(v => v.ingresos > 0).map(v => monthKey(v.date))).size || 1;
 
+  const gp = gastoNegocioPromedio(gastos, new Date());
+
   box.innerHTML =
     '<div class="ytd-title">Acumulado ' + anio + '</div>' +
     '<div class="ytd-items">' +
@@ -2819,6 +2846,7 @@ function renderYtd(ventas){
       '<div class="ytd-item"><span class="ytd-v mono">' + fmt0(margen) + '%</span><span class="ytd-l">Margen del año</span></div>' +
       '<div class="ytd-item"><span class="ytd-v mono">S/ ' + fmt0(ing/meses) + '</span><span class="ytd-l">Promedio por mes<br>(' + meses + ' mes' + (meses===1?'':'es') + ')</span></div>' +
       '<div class="ytd-item"><span class="ytd-v mono ok">S/ ' + fmt0(gn/meses) + '</span><span class="ytd-l">Ganancia neta por mes<br>(' + meses + ' mes' + (meses===1?'':'es') + ')</span></div>' +
+      (gp ? '<div class="ytd-item"><span class="ytd-v mono bad">S/ ' + fmt0(gp.promedio) + '</span><span class="ytd-l">Gasto de negocio por mes<br>(' + gp.meses + ' mes' + (gp.meses===1?'':'es') + ', desde ' + MES_CORTO[gp.desdeMes] + ')</span></div>' : '') +
     '</div>';
 }
 
@@ -2834,7 +2862,7 @@ function renderMeses(ventas, gastos, data){
   document.querySelectorAll('#mesesToggle button').forEach(b =>
     b.classList.toggle('active', b.getAttribute('data-metric') === mesesMetric));
 
-  renderYtd(ventas);
+  renderYtd(ventas, gastos);
 
   // Sigue el mismo modo del hero: 'negocio' resta solo gastos de negocio;
   // 'todo' resta también los personales.
