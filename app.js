@@ -3832,7 +3832,7 @@ const CATALOGO_PUBLICO_BEST_TOP = 10;
 const CATALOGO_PUBLICO_SIN_RESTOCK = ['collar chrome hearts'];
 // Ya llegó pero Alberto todavía no quiere venderlo en la web (prepara campaña):
 // sale como "restock en camino" aunque tenga stock. Quitar de la lista al lanzar.
-const CATALOGO_PUBLICO_FORZAR_CAMINO = ['collar chrome hearts'];
+const CATALOGO_PUBLICO_FORZAR_CAMINO = [];
 
 // Ritmo de venta por producto, en unidades por 30 días, MIDIENDO SOLO LOS DÍAS
 // QUE EL PRODUCTO ESTUVO DISPONIBLE. No es lo mismo vender 17 en un mes entero
