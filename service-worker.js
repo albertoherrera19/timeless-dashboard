@@ -4,7 +4,7 @@
 // Las demás páginas de la cuenta comparten este almacén: solo se borran las
 // versiones viejas del dashboard, nunca las cachés de otra app.
 const CACHE_PREFIX = 'timeless-dashboard-';
-const CACHE = CACHE_PREFIX + 'v132';
+const CACHE = CACHE_PREFIX + 'v133';
 const ASSETS = [
   './',
   './index.html',
@@ -23,7 +23,9 @@ self.addEventListener('message', (event) => {
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(ASSETS))
+    // 'reload': baja los archivos de la red. Sin esto, el navegador podía guardar
+    // en la versión nueva el app.js viejo que aún tenía en su propia caché.
+    caches.open(CACHE).then((cache) => cache.addAll(ASSETS.map((u) => new Request(u, {cache: 'reload'}))))
   );
   self.skipWaiting();
 });

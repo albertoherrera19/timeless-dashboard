@@ -2716,6 +2716,17 @@ function renderPendientes(stocks, canjes, vendidosHist){
       }
     }
   });
+  // Se anunció como llegado pero sigue pendiente y sin stock: fue un falso aviso,
+  // así que también se quita el "recién repuesto" que marcó ese día.
+  const reinicios = leerReiniciosRitmo();
+  llegados.forEach(l => {
+    if(!nowKeys[l.key]) return;
+    const key = normProducto(l.producto);
+    const s = stocks.find(x => normProducto(x.producto) === key);
+    const d = new Date(l.ts);
+    const dia = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+    if(s && s.stock === 0 && reinicios[key] === dia) quitarReinicioRitmo(key);
+  });
   const ahora = Date.now();
   llegados = llegados.filter(l => (ahora - l.ts) < PENDIENTE_LLEGADO_MS && !nowKeys[l.key]);
 
@@ -3623,19 +3634,21 @@ function bloquesDeProducto(s){
   const k = normProducto(s.producto);
   const clave = Object.keys(b).find(x => normProducto(x) === k);
   const lista = clave ? b[clave] : null;
-  return (Array.isArray(lista) && lista.length > 0) ? lista : null;
+  if(!Array.isArray(lista) || lista.length === 0) return null;
+  const perdidas = COMPRAS_PERDIDAS[k] || [];
+  return lista.map(bl => perdidas.indexOf(bl.f) !== -1 ? Object.assign({}, bl, {perdida:true}) : bl);
 }
 
-// Una compra que no llegó y se pidió hace más de BLOQUE_PERDIDO_DIAS ya no está
-// "en camino": se perdió o se dio de baja (pasó con los 20 collares púas punk
-// delgados de setiembre, anotados como pérdida). Ningún envío tarda tanto.
-const BLOQUE_PERDIDO_DIAS = 45;
+// Compras dadas de baja (nunca van a llegar): producto → fechas de pedido.
+// Antes se daba por perdido todo lo que pasaba de 45 días, y la Pant Chain
+// Chrome Hearts del 10-nov salió como "ya llegó" estando retenida. Un pedido
+// sin llegar sigue pendiente hasta que Alberto diga que se perdió.
+const COMPRAS_PERDIDAS = {
+  'collar puas punk': ['2026-09-13'],
+};
 function bloqueEnCamino(bl){
   const st = Number(bl.s) || 0, v = Number(bl.v) || 0;
-  if(st + v !== 0) return false;
-  const f = parseDateSmart(bl.f);
-  if(!f) return true;
-  return (dayKey(new Date()) - dayKey(f)) / 86400000 <= BLOQUE_PERDIDO_DIAS;
+  return st + v === 0 && !bl.perdida;
 }
 
 function pendientePorBloques(s){
