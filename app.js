@@ -2834,10 +2834,14 @@ function gastoNegocioPromedio(gastos, hoy){
   return {promedio: total / meses, meses: meses, desdeMes: desde % 12};
 }
 
+// Año elegido en "Mes a mes": null = últimos 12 meses (lo de siempre). No se
+// guarda entre visitas, para que al abrir salga siempre lo actual.
+let mesesAnio = null;
+
 function renderYtd(ventas, gastos){
   const box = document.getElementById('ytdStrip');
   if(!box) return;
-  const anio = new Date().getFullYear();
+  const anio = mesesAnio || new Date().getFullYear();
   const delAnio = ventas.filter(v => v.date.getFullYear() === anio);
   if(delAnio.length === 0){ box.innerHTML = ''; return; }
 
@@ -2847,7 +2851,11 @@ function renderYtd(ventas, gastos){
   // Meses con venta, para el promedio (no divide entre 12 si recién vas por setiembre).
   const meses = new Set(delAnio.filter(v => v.ingresos > 0).map(v => monthKey(v.date))).size || 1;
 
-  const gp = gastoNegocioPromedio(gastos, new Date());
+  // Con un año elegido, el gasto promedio es solo de ese año.
+  const hoy = new Date();
+  const gp = !mesesAnio ? gastoNegocioPromedio(gastos, hoy)
+    : gastoNegocioPromedio((gastos || []).filter(g => g.date.getFullYear() === anio),
+        anio < hoy.getFullYear() ? new Date(anio, 11, 31) : hoy);
 
   box.innerHTML =
     '<div class="ytd-title">Acumulado ' + anio + '</div>' +
@@ -2873,6 +2881,15 @@ function renderMeses(ventas, gastos, data){
   document.querySelectorAll('#mesesToggle button').forEach(b =>
     b.classList.toggle('active', b.getAttribute('data-metric') === mesesMetric));
 
+  const anios = [...new Set(ventas.map(v => v.date.getFullYear()))].sort((a,b) => b - a);
+  if(mesesAnio && anios.indexOf(mesesAnio) === -1) mesesAnio = null;
+  const aniosBox = document.getElementById('mesesAnios');
+  if(aniosBox){
+    aniosBox.hidden = anios.length < 2;
+    aniosBox.innerHTML = [['', 'Últimos 12 meses']].concat(anios.map(a => [a, a])).map(o =>
+      '<button type="button" data-anio="' + o[0] + '"' + (String(mesesAnio || '') === String(o[0]) ? ' class="active"' : '') + '>' + o[1] + '</button>').join('');
+  }
+
   renderYtd(ventas, gastos);
 
   // Sigue el mismo modo del hero: 'negocio' resta solo gastos de negocio;
@@ -2884,7 +2901,9 @@ function renderMeses(ventas, gastos, data){
     if(utilMode === 'todo' || esNegocio(x.categoria, x.nota)) slot(monthKey(x.date)).g += x.monto;
   });
 
-  const keys = Object.keys(acc).sort().slice(-12);
+  const keys = mesesAnio
+    ? Object.keys(acc).filter(k => k.slice(0,4) === String(mesesAnio)).sort()
+    : Object.keys(acc).sort().slice(-12);
   if(keys.length === 0){
     barsBox.innerHTML = '<div class="empty">Sin movimientos aún. Registra ventas y gastos para ver el comparativo.</div>';
     listBox.innerHTML = '';
@@ -5796,6 +5815,14 @@ document.getElementById('mesesToggle').addEventListener('click', (e) => {
   if(!btn) return;
   mesesMetric = btn.getAttribute('data-metric');
   try{ localStorage.setItem('timeless_meses_metric', mesesMetric); }catch(err){}
+  if(LAST) renderMeses(LAST.ventas, LAST.gastos, LAST.data);
+});
+
+// Mes a mes: elegir el año (o los últimos 12 meses).
+document.getElementById('mesesAnios').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-anio]');
+  if(!btn) return;
+  mesesAnio = Number(btn.getAttribute('data-anio')) || null;
   if(LAST) renderMeses(LAST.ventas, LAST.gastos, LAST.data);
 });
 

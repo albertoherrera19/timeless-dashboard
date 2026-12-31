@@ -1084,6 +1084,11 @@ footer{
   letter-spacing:.06em;
 }
 
+/* Elegir año en "Mes a mes" (solo sale cuando hay ventas de más de un año) */
+.meses-anios{margin:0 0 8px;max-width:100%;overflow-x:auto;}
+.meses-anios[hidden]{display:none;}
+.card.plegada .meses-anios{display:none;}
+
 /* Acumulado del año, arriba de "Mes a mes" */
 .ytd-strip:not(:empty){
   display:flex;flex-direction:column;gap:10px;

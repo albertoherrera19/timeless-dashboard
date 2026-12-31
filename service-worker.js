@@ -4,7 +4,7 @@
 // Las demás páginas de la cuenta comparten este almacén: solo se borran las
 // versiones viejas del dashboard, nunca las cachés de otra app.
 const CACHE_PREFIX = 'timeless-dashboard-';
-const CACHE = CACHE_PREFIX + 'v133';
+const CACHE = CACHE_PREFIX + 'v134';
 const ASSETS = [
   './',
   './index.html',
