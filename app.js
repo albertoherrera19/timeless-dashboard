@@ -2901,15 +2901,16 @@ function renderMeses(ventas, gastos, data){
     if(utilMode === 'todo' || esNegocio(x.categoria, x.nota)) slot(monthKey(x.date)).g += x.monto;
   });
 
+  const curKey = monthKey(new Date());
   const keys = mesesAnio
     ? Object.keys(acc).filter(k => k.slice(0,4) === String(mesesAnio)).sort()
-    : Object.keys(acc).sort().slice(-12);
+    // Sin meses futuros: la app de gastos deja anotar hasta 3 meses adelante.
+    : Object.keys(acc).filter(k => k <= curKey).sort().slice(-12);
   if(keys.length === 0){
     barsBox.innerHTML = '<div class="empty">Sin movimientos aún. Registra ventas y gastos para ver el comparativo.</div>';
     listBox.innerHTML = '';
     return;
   }
-  const curKey = monthKey(new Date());
   const series = keys.map(k => {
     const s = acc[k];
     const d = new Date(+k.slice(0,4), +k.slice(5)-1, 1);
