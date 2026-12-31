@@ -2321,6 +2321,8 @@ function wireAdsFsTabs(){
 
 // Llena el selector de mes con los meses que existen en Ventas o Gastos.
 // Por defecto muestra el mes actual si hay datos; si no, el más reciente.
+let mesActualVisto = null; // mes en curso la última vez que se armó el selector
+
 function buildMonthOptions(ventas, gastos){
   const set = {};
   ventas.forEach(v => set[monthKey(v.date)] = true);
@@ -2334,6 +2336,11 @@ function buildMonthOptions(ventas, gastos){
   if(!sel) return;
   if(keys.length === 0){ sel.innerHTML = ''; return; }
   const curKey = monthKey(new Date());
+  // Si el dashboard quedó abierto al cambiar de mes (o de año) y estabas viendo
+  // el mes en curso, pasa al nuevo. Sin esto seguía en el anterior y escribir la
+  // meta de enero pisaba la de diciembre.
+  if(mesActualVisto && mesActualVisto !== curKey && selectedMonthKey === mesActualVisto) selectedMonthKey = curKey;
+  mesActualVisto = curKey;
   if(!selectedMonthKey || keys.indexOf(selectedMonthKey) === -1){
     selectedMonthKey = keys.indexOf(curKey) !== -1 ? curKey : keys[keys.length-1];
   }
